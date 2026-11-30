@@ -1,7 +1,7 @@
 name: mec_chequeflow_android
 description: "ChequeFlow (Universal) & MEC ChequeFlow Pro (MECPOS) Android App"
 publish_to: 'none'
-version: 1.0.2+2
+version: 1.0.3+3
 
 environment:
   sdk: ^3.10.0
@@ -16,6 +16,7 @@ dependencies:
   shared_preferences: ^2.5.2
   intl: ^0.20.2
   file_picker: ^10.1.2
+  local_auth: ^2.3.0
 
 dev_dependencies:
   flutter_test:

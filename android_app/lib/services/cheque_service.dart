@@ -20,6 +20,24 @@ class AppSession {
     required this.email,
     this.currency = 'LKR',
   });
+
+  Map<String, dynamic> toJson() => {
+        'uid': uid,
+        'mode': mode,
+        'workspaceId': workspaceId,
+        'businessName': businessName,
+        'email': email,
+        'currency': currency,
+      };
+
+  factory AppSession.fromJson(Map<String, dynamic> j) => AppSession(
+        uid: (j['uid'] ?? '').toString(),
+        mode: (j['mode'] ?? 'universal').toString(),
+        workspaceId: (j['workspaceId'] ?? 'default').toString(),
+        businessName: (j['businessName'] ?? 'Business').toString(),
+        email: (j['email'] ?? '').toString(),
+        currency: (j['currency'] ?? 'LKR').toString(),
+      );
 }
 
 class ChequeService {
@@ -46,39 +64,185 @@ class ChequeService {
   }
 
   static Future<AppSession> signInMecpos({
-    required String storeId,
-    required String email,
+    required String usernameOrEmail,
     required String password,
   }) async {
-    final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    );
-    String resolvedStoreId = storeId.trim();
-    String storeName = resolvedStoreId;
+    final userInput = usernameOrEmail.trim().toLowerCase();
+    final passInput = password;
+    if (userInput.isEmpty || passInput.isEmpty) {
+      throw Exception('Please enter Username and Password');
+    }
 
-    if (resolvedStoreId.isEmpty) {
-      final snap = await FirebaseFirestore.instance
-          .collection('stores')
-          .where('ownerEmail', isEqualTo: email.trim())
+    final db = FirebaseFirestore.instance;
+    Map<String, dynamic>? matchedStaff;
+
+    // 1. Check root `employees` by username or email (same as MECPOS auth.js)
+    final rootByUser = await db
+        .collection('employees')
+        .where('username', isEqualTo: userInput)
+        .limit(1)
+        .get();
+    if (rootByUser.docs.isNotEmpty) {
+      final d = rootByUser.docs.first.data();
+      if ((d['password'] ?? '').toString().trim() == passInput) {
+        matchedStaff = {...d, 'docId': rootByUser.docs.first.id};
+      }
+    }
+
+    if (matchedStaff == null) {
+      final rootByEmail = await db
+          .collection('employees')
+          .where('email', isEqualTo: userInput)
           .limit(1)
           .get();
-      if (snap.docs.isEmpty) {
-        throw Exception('No MECPOS store found for this email. Please enter your Store ID.');
+      if (rootByEmail.docs.isNotEmpty) {
+        final d = rootByEmail.docs.first.data();
+        if ((d['password'] ?? '').toString().trim() == passInput) {
+          matchedStaff = {...d, 'docId': rootByEmail.docs.first.id};
+        }
       }
-      final data = snap.docs.first.data();
-      resolvedStoreId = (data['slug'] ?? snap.docs.first.id).toString();
-      storeName = (data['name'] ?? resolvedStoreId).toString();
     }
+
+    // 2. Check across all stores `collectionGroup('employees')`
+    if (matchedStaff == null) {
+      try {
+        final cgUser = await db
+            .collectionGroup('employees')
+            .where('username', isEqualTo: userInput)
+            .limit(5)
+            .get();
+        for (final doc in cgUser.docs) {
+          final d = doc.data();
+          if ((d['password'] ?? '').toString().trim() == passInput) {
+            final storeIdFromPath = doc.reference.parent.parent?.id ?? 'default';
+            matchedStaff = {
+              ...d,
+              'docId': doc.id,
+              'storeId': (d['storeId'] ?? '').toString().isNotEmpty
+                  ? d['storeId']
+                  : storeIdFromPath,
+            };
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (matchedStaff == null) {
+      try {
+        final cgEmail = await db
+            .collectionGroup('employees')
+            .where('email', isEqualTo: userInput)
+            .limit(5)
+            .get();
+        for (final doc in cgEmail.docs) {
+          final d = doc.data();
+          if ((d['password'] ?? '').toString().trim() == passInput) {
+            final storeIdFromPath = doc.reference.parent.parent?.id ?? 'default';
+            matchedStaff = {
+              ...d,
+              'docId': doc.id,
+              'storeId': (d['storeId'] ?? '').toString().isNotEmpty
+                  ? d['storeId']
+                  : storeIdFromPath,
+            };
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (matchedStaff != null) {
+      if ((matchedStaff['role_access'] ?? '') == 'none') {
+        throw Exception('This merchant/staff account is disabled.');
+      }
+      final storeId = (matchedStaff['storeId'] ?? 'default').toString().trim();
+      final displayName = (matchedStaff['storeName'] ??
+              matchedStaff['branchName'] ??
+              matchedStaff['name'] ??
+              storeId)
+          .toString();
+      return AppSession(
+        uid: (matchedStaff['docId'] ?? userInput).toString(),
+        mode: 'mecpos',
+        workspaceId: storeId.isEmpty ? 'default' : storeId,
+        businessName: 'MECPOS ($displayName)',
+        email: (matchedStaff['email'] ?? userInput).toString(),
+        currency: 'LKR',
+      );
+    }
+
+    // 3. Fallback: Firebase Auth email + stores lookup
+    final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: usernameOrEmail.trim(),
+      password: passInput,
+    );
+    final snap = await db
+        .collection('stores')
+        .where('ownerEmail', isEqualTo: usernameOrEmail.trim())
+        .limit(1)
+        .get();
+    final resolvedStoreId = snap.docs.isNotEmpty
+        ? (snap.docs.first.data()['slug'] ?? snap.docs.first.id).toString()
+        : 'default';
+    final storeName = snap.docs.isNotEmpty
+        ? (snap.docs.first.data()['name'] ?? resolvedStoreId).toString()
+        : resolvedStoreId;
 
     return AppSession(
       uid: cred.user?.uid ?? '',
       mode: 'mecpos',
       workspaceId: resolvedStoreId,
       businessName: 'MECPOS ($storeName)',
-      email: cred.user?.email ?? email.trim(),
+      email: cred.user?.email ?? usernameOrEmail.trim(),
       currency: 'LKR',
     );
+  }
+
+  // ─── Session, PIN & Biometrics Persistence ──────────────────
+  static const String _sessionKey = 'mec_cf_saved_session_v1';
+  static const String _pinKey = 'mec_cf_user_pin_v1';
+  static const String _bioKey = 'mec_cf_bio_enabled_v1';
+
+  static Future<void> saveSession(AppSession s) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_sessionKey, jsonEncode(s.toJson()));
+  }
+
+  static Future<AppSession?> loadSavedSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return AppSession.fromJson(Map<String, dynamic>.from(jsonDecode(raw)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> clearSavedSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_sessionKey);
+  }
+
+  static Future<void> savePin(String pin) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pinKey, pin);
+  }
+
+  static Future<String?> getSavedPin() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_pinKey);
+  }
+
+  static Future<void> setBiometricEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_bioKey, enabled);
+  }
+
+  static Future<bool> isBiometricEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_bioKey) ?? false;
   }
 
   static Future<AppSession> signInOrRegisterUniversal({

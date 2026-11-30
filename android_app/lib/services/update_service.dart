@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import '../app_config.dart';
 
 class UpdateService {
-  static const int currentVersionCode = 2;
+  static const int currentVersionCode = 3;
   static const _channel = MethodChannel('com.mecglobal.chequeflow/updater');
 
   static String get _versionJsonUrl =>
