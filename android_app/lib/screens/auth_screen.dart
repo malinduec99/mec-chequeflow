@@ -17,7 +17,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _loading = false;
   String? _error;
 
-  final _storeIdCtrl = TextEditingController(text: 'mec-book-shop');
+  final _storeIdCtrl = TextEditingController();
   final _businessCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
@@ -219,8 +219,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         TextField(
                           controller: _storeIdCtrl,
                           decoration: const InputDecoration(
-                            labelText: 'MECPOS Store ID',
-                            hintText: 'e.g. mec-book-shop',
+                            labelText: 'MECPOS Store ID (Optional)',
+                            hintText: 'Enter Store ID or leave blank to auto-detect',
                           ),
                         ),
                         const SizedBox(height: 12),

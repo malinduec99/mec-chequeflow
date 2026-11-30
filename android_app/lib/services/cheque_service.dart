@@ -54,11 +54,28 @@ class ChequeService {
       email: email.trim(),
       password: password,
     );
+    String resolvedStoreId = storeId.trim();
+    String storeName = resolvedStoreId;
+
+    if (resolvedStoreId.isEmpty) {
+      final snap = await FirebaseFirestore.instance
+          .collection('stores')
+          .where('ownerEmail', isEqualTo: email.trim())
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) {
+        throw Exception('No MECPOS store found for this email. Please enter your Store ID.');
+      }
+      final data = snap.docs.first.data();
+      resolvedStoreId = (data['slug'] ?? snap.docs.first.id).toString();
+      storeName = (data['name'] ?? resolvedStoreId).toString();
+    }
+
     return AppSession(
       uid: cred.user?.uid ?? '',
       mode: 'mecpos',
-      workspaceId: storeId.trim(),
-      businessName: 'MECPOS (${storeId.trim()})',
+      workspaceId: resolvedStoreId,
+      businessName: 'MECPOS ($storeName)',
       email: cred.user?.email ?? email.trim(),
       currency: 'LKR',
     );
