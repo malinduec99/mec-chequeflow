@@ -1,18 +1,18 @@
 class AppConfig {
   static const String edition = String.fromEnvironment(
     'EDITION',
-    defaultValue: 'free',
+    defaultValue: 'unified',
   );
 
-  /// Unlocked dynamically in real time when Super Admin activates Pro
+  /// Unlocked dynamically by MECPOS Merchant subscription OR Super Admin Pro activation
   static bool runtimeProUnlocked = false;
 
   static bool get isPro =>
       edition.toLowerCase() == 'pro' || runtimeProUnlocked;
 
-  static String get appTitle => isPro ? 'MEC ChequeFlow Pro' : 'ChequeFlow';
+  static String get appTitle => isPro ? 'MEC ChequeFlow Pro' : 'MEC ChequeFlow';
   static String get editionBadge =>
-      isPro ? 'PRO • ACTIVATED' : 'FREE • UNIVERSAL EDITION';
+      isPro ? 'PRO • SUBSCRIPTION ACTIVE' : 'FREE • UNIVERSAL EDITION';
 
   // Clear feature limits for Free vs Pro
   static int get maxBankAccounts => isPro ? 9999 : 2;

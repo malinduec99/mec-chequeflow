@@ -45,14 +45,12 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       if (_mode == 'mecpos') {
-        if (!AppConfig.allowMecposSync) {
-          throw Exception('MECPOS Live Sync is exclusive to MEC ChequeFlow Pro.');
-        }
         final sess = await ChequeService.signInMecpos(
           storeId: _storeIdCtrl.text,
           email: _emailCtrl.text,
           password: _passCtrl.text,
         );
+        AppConfig.runtimeProUnlocked = true;
         widget.onAuthenticated(sess);
       } else {
         if (_isRegister && _businessCtrl.text.trim().isEmpty) {
@@ -186,7 +184,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           Expanded(
                             child: _ModeTab(
-                              label: isPro ? 'MECPOS Sync' : 'MECPOS (Pro)',
+                              label: 'MECPOS Merchant',
                               selected: _mode == 'mecpos',
                               onTap: () => setState(() {
                                 _mode = 'mecpos';
@@ -216,31 +214,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
 
-                    if (_mode == 'mecpos' && !isPro) ...[
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E1B4B),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4)),
-                        ),
-                        child: const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'MEC ChequeFlow Pro Required',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'MECPOS Store live sync (Supplier Invoices, Bank Management, Overdraft Radar & CSV Export) is exclusive to MEC ChequeFlow Pro for MECPOS merchants.\n\nUse Universal Account on the left for free standalone Cheque Management!',
-                              style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ] else ...[
+                    ...[
                       if (_mode == 'mecpos') ...[
                         TextField(
                           controller: _storeIdCtrl,

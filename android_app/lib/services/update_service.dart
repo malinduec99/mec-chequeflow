@@ -8,9 +8,8 @@ class UpdateService {
   static const int currentVersionCode = 1;
   static const _channel = MethodChannel('com.mecglobal.chequeflow/updater');
 
-  static String get _versionJsonUrl => AppConfig.edition.toLowerCase() == 'pro'
-      ? 'https://mecpos.web.lk/chequeflow_pro_version.json'
-      : 'https://mecpos.web.lk/chequeflow_free_version.json';
+  static String get _versionJsonUrl =>
+      'https://mecpos.web.lk/chequeflow_version.json';
 
   static Future<void> checkForUpdate(BuildContext context) async {
     try {
