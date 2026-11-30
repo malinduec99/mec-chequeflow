@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import '../app_config.dart';
 import '../services/cheque_service.dart';
+import '../services/update_service.dart';
 
 class AuthScreen extends StatefulWidget {
   final void Function(AppSession session) onAuthenticated;
@@ -38,6 +39,9 @@ class _AuthScreenState extends State<AuthScreen> {
     super.initState();
     _mode = AppConfig.isPro ? 'mecpos' : 'universal';
     _loadSavedState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) UpdateService.checkForUpdate(context);
+    });
   }
 
   Future<void> _loadSavedState() async {

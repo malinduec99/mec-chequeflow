@@ -164,7 +164,25 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final merged = [..._cheques, ...invCheques];
-    merged.sort((a, b) => (a['chequeDate'] ?? '9999').toString().compareTo((b['chequeDate'] ?? '9999').toString()));
+    merged.sort((a, b) {
+      final sA = (a['status'] ?? 'pending').toString().toLowerCase();
+      final sB = (b['status'] ?? 'pending').toString().toLowerCase();
+      final pA = (sA == 'pending' || sA == 'deposited') ? 0 : 1;
+      final pB = (sB == 'pending' || sB == 'deposited') ? 0 : 1;
+      if (pA != pB) return pA.compareTo(pB);
+
+      final dA = (a['chequeDate'] ?? '').toString().trim();
+      final dB = (b['chequeDate'] ?? '').toString().trim();
+      if (pA == 0) {
+        // Pending/Payable: earliest date first (empty dates at end of pending)
+        final kA = dA.isEmpty ? '9999-99-99' : dA;
+        final kB = dB.isEmpty ? '9999-99-99' : dB;
+        return kA.compareTo(kB);
+      } else {
+        // Cleared/Completed: newest date first
+        return dB.compareTo(dA);
+      }
+    });
     return merged;
   }
 
@@ -606,18 +624,27 @@ class _HomeScreenState extends State<HomeScreen> {
       (s, a) => s + ((a['balance'] ?? 0) as num).toDouble(),
     );
     final pendingIssued = cheques
-        .where((c) => (c['direction'] ?? 'Issued') == 'Issued' && (c['status'] == 'Pending' || c['status'] == 'Deposited'))
+        .where((c) {
+          final st = (c['status'] ?? 'pending').toString().toLowerCase();
+          return (c['direction'] ?? 'Issued') == 'Issued' &&
+              (st == 'pending' || st == 'deposited');
+        })
         .toList();
     final pendingIssuedSum = pendingIssued.fold<double>(0, (s, c) => s + ((c['amount'] ?? 0) as num).toDouble());
     final dueToday = cheques
-        .where((c) => (c['status'] == 'Pending' || c['status'] == 'Deposited') && (c['chequeDate'] ?? '') == today)
+        .where((c) {
+          final st = (c['status'] ?? 'pending').toString().toLowerCase();
+          return (st == 'pending' || st == 'deposited') &&
+              (c['chequeDate'] ?? '') == today;
+        })
         .toList();
     final next7IssuedSum = pendingIssued
         .where((c) => (c['chequeDate'] ?? '9999').toString().compareTo(next7) <= 0)
         .fold<double>(0, (s, c) => s + ((c['amount'] ?? 0) as num).toDouble());
 
     final filtered = cheques.where((c) {
-      if (_statusFilter != 'All' && c['status'] != _statusFilter) return false;
+      final st = (c['status'] ?? 'pending').toString().toLowerCase();
+      if (_statusFilter != 'All' && st != _statusFilter.toLowerCase()) return false;
       if (_search.trim().isNotEmpty) {
         final q = _search.toLowerCase();
         final hay = '${c['chequeNumber']} ${c['partyName']} ${c['invoiceNo']} ${c['bankName']}'.toLowerCase();
@@ -989,7 +1016,17 @@ class _ChequeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = (cheque['status'] ?? 'Pending').toString();
+    final statusRaw = (cheque['status'] ?? 'Pending').toString();
+    final statusLower = statusRaw.toLowerCase();
+    final status = statusLower == 'cleared' || statusLower == 'paid'
+        ? 'Cleared'
+        : statusLower == 'bounced'
+            ? 'Bounced'
+            : statusLower == 'deposited'
+                ? 'Deposited'
+                : statusLower == 'cancelled' || statusLower == 'void'
+                    ? 'Cancelled'
+                    : 'Pending';
     final isPending = status == 'Pending' || status == 'Deposited';
     final isIssued = (cheque['direction'] ?? 'Issued') == 'Issued';
 
